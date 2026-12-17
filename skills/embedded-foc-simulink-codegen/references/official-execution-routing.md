@@ -1,6 +1,6 @@
 # FOC Execution Routing
 
-This Skill supplies FOC decisions. MathWorks' official tools supply model operations.
+Apply the FOC constraints to the requested task and use MathWorks tools for model operations.
 
 | Intent | Official route | FOC-specific addition |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ This Skill supplies FOC decisions. MathWorks' official tools supply model operat
 | Behavior regression | `testing-simulink-models` + `model_test` | limits, anti-windup, handoff, reset, and fault invariants |
 | Compliance | `checking-model-compliance` + Model Advisor | record evidence without claiming certification |
 | Audit | `$simulink-model-auditor` | generic readiness plus FOC-specific rules |
-| Build | `run_embedded_foc_codegen` then `slbuild` | explicit user consent and deployment audit gate |
+| Build | `run_embedded_foc_codegen` (calls `slbuild` internally) | explicit user consent and deployment audit gate |
 
 ## Structural edit gate
 

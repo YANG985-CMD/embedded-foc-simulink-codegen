@@ -53,11 +53,13 @@ Use project constraints when supplied. Otherwise start from this deployment-orie
 | Fixed step | explicit `Ts_current` | matches PWM/current-acquisition task |
 | System target | `ert.tlc` | embedded component code |
 | Language | C99 | portable embedded C |
-| Production hardware | actual ARM Cortex-M target | correct integer/word assumptions |
+| Production hardware | actual target device and word sizes | correct integer/word assumptions |
 | Code-only build | on when integrating elsewhere | no host executable required |
 | Code report | on | interface and traceability review |
 | Non-finite support | off unless required | smaller deterministic implementation |
 | Parameter behavior | deliberate, not accidental | balance optimization and calibration |
+
+The current FOC deployment audit expects ERT, C99, and a production hardware name containing `ARM` or `Cortex`. That string check does not validate device-specific word sizes or peripherals. Keep the real target settings and report a profile mismatch if the project uses another architecture.
 
 The analyzed models use ERT, C99, ARM-compatible hardware, generated-code reports, and often inlined parameters. They also mix `SupportNonFinite` settings. For new production models, choose these values explicitly and justify exceptions.
 

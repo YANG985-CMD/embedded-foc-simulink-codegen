@@ -5,7 +5,7 @@ description: Build, revise, simulate, test, and prepare PMSM/BLDC field-oriented
 
 # Embedded FOC Simulink Codegen
 
-This is the execution Skill for FOC models. It owns FOC architecture, timing, interfaces, safety decisions, and the explicit build gate. It does not replace MathWorks' generic model-operation Skills or the companion `simulink-model-auditor` Skill.
+Use these constraints to guide FOC design decisions, preserve the requested scope, and document verification. Inspect and change the actual model with MathWorks tools. Use `simulink-model-auditor` for independent checks and the build helper for authorized code generation.
 
 ## Route every model operation through official tools
 
@@ -24,12 +24,12 @@ Do not bypass `model_edit` with `evaluate_matlab_code` plus `add_block`, `add_li
 
 ## FOC execution workflow
 
-1. Classify the request as algorithm unit, closed-loop simulation, deployment controller, or migration.
+1. Classify the request as algorithm unit, closed-loop simulation, deployment controller, or migration. Identify the allowed changes and the interfaces, settings, and behavior that must stay fixed. Route audit-only requests to `simulink-model-auditor` without editing.
 2. Inspect the existing model, project, dictionary, callbacks, referenced models, solver, rates, code mappings, and target settings. Preserve tuned gains and hardware timing without evidence for changing them.
 3. Read only the needed references: `control-architecture.md`, `style-guide.md`, `embedded-codegen-contract.md`, `verification-checklist.md`, and `hardware-commissioning-safety.md`. For any target-hardware integration, observer, Hall/encoder feedback, calibration, or vendor-SDK migration, also read `hardware-integration-and-observers.md`.
-4. Build or revise in stages: Clarke/Park, modulation, current loop, startup/handoff, speed loop, then optional estimator. Verify every stage.
-5. Keep one explicit generated boundary such as `FOC_Controller`. Keep inverter, motor, stimuli, scopes, and desktop logging outside it.
-6. Derive the fast task from the PWM/current-acquisition timing contract. Make slower tasks integer multiples and define every crossing explicitly.
+4. Build and verify only the stages in scope. For a full drive, work through transforms, modulation, current control, startup/handoff, speed control, and any requested estimator. For a Park transform alone, check known input vectors against the project's angle and sign convention. Do not add a drive or change downstream gains to make the test pass.
+5. For a deployable controller, keep one explicit generated boundary such as `FOC_Controller`. Keep inverter, motor, stimuli, scopes, and desktop logging outside it.
+6. For a scheduled controller, derive the fast task from the PWM/current-acquisition timing contract. Make slower tasks integer multiples and define every crossing explicitly.
 7. Run official structural checks, focused simulations, behavior tests, Model Advisor, generic audit, and FOC audit. Use the audit profile for the requested deliverable.
 
 When the input contains a vendor example, generated teaching project, or the numbered STM32G4 corpus, map its peripherals and firmware into the platform-independent contracts in `references/hardware-integration-and-observers.md`. Treat examples as teaching milestones or board baselines. Migrate only a verified controller boundary into the deployment model; generated example code alone is not production evidence.
@@ -41,6 +41,8 @@ When the input contains a vendor example, generated teaching project, or the num
 
 ## FOC contract
 
+Apply the relevant items to the requested scope. Preserve existing conventions across its boundary and flag conflicts separately.
+
 - Fast path: `abc current -> Clarke -> Park -> dq PI -> inverse Park -> SVPWM`.
 - Limit `iq_ref` and the dq voltage vector. Provide anti-windup for every actuator or reference saturation.
 - Define angle units, electrical/mechanical meaning, direction, zero position, pole-pair conversion, and wrap range.
@@ -51,7 +53,7 @@ When the input contains a vendor example, generated teaching project, or the num
 ## Embedded contract
 
 - Use fixed-step discrete execution and an explicit PWM/current-acquisition-derived base period.
-- Prefer ERT, the chosen C standard, and real ARM Cortex-M word assumptions when available.
+- Preserve the real production hardware, word sizes, and project language standard. The current deployment audits check `ert.tlc` and C99. The FOC audit also matches `ARM` or `Cortex` in `ProdHWDeviceType`. If the target is outside this profile, report the failing check and stop the gated build. Never substitute an unrelated target to pass an audit.
 - Use `single` deliberately; retain boolean, integer, fixed-point, or wider accumulator types where required.
 - Keep calibrations and firmware interfaces in version-controlled data definitions. Document units, ranges, types, sample times, validity, reset behavior, and ownership.
 - Inspect generated entry points, scheduling, parameter representation, memory, stack, traceability, and WCET.
@@ -60,7 +62,7 @@ When the input contains a vendor example, generated teaching project, or the num
 
 ## Explicit build gate
 
-Never call `slbuild` just because the user requested a model change or audit. Ask for explicit authorization. Then run:
+Use this helper only when the user has explicitly authorized building the specified target. A model edit or audit alone does not authorize a build. Verify the resolved model file and actual controller path against the request before setting `ConfirmBuild=true`.
 
 ```matlab
 addpath(fullfile(FOC_SKILL_DIR, 'scripts'));
@@ -70,7 +72,7 @@ build = run_embedded_foc_codegen('motor_control.slx', ...
     'ConfirmBuild', true);
 ```
 
-The helper refuses to build unless `ConfirmBuild=true` and the auditor's deployment profile has zero FAIL results. A successful build is not proof of control correctness, target timing, or hardware safety.
+The helper runs both deployment audits with compilation enabled and calls `slbuild` internally. Do not call it again. A missing confirmation or any FAIL blocks the build. Report remaining WARN items separately, even if the build succeeds. Establish control behavior, target timing, and hardware protection with their own evidence.
 
 Before energizing hardware, read `hardware-commissioning-safety.md` and stop if independent overcurrent protection, safe gate disable, emergency shutdown, current-limited power, sensor calibration, or dead-time evidence is missing.
 
